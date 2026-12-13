@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FAF6F0">
+  <meta name="description" content="Uni-Fi: one support network for students, universities, local businesses, NGOs and public institutions.">
+  <meta name="referrer" content="no-referrer">
+  <title>Uni-Fi — Yanında</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <style>
+    html, body { margin: 0; height: 100%; background: #EFE9E0; }
+    iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
+    .wait { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      font: 600 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #5b5146; text-align: center; padding: 24px; }
+    .wait img { width: 56px; height: 56px; }
+    .wait[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <!-- Uni-Fi runs on Google Apps Script. This page shows it in a frame without Google's cookies, so a browser signed in
+       to several Google accounts is not sent to Google's broken /u/1/ address. It holds no app code. -->
+  <div class="wait" id="wait"><img src="favicon.svg" alt=""><span>Uni-Fi açılıyor… • Opening Uni-Fi…</span></div>
+  <iframe id="app" credentialless title="Uni-Fi" allow="clipboard-write; web-share" src="https://script.google.com/macros/s/AKfycbwiT-zMnH8ESVa5ejP-B0RfRvg4utY5G4TNwy3dQWJidsLC0GG6RezBEk9HpyW6HTUYvg/exec"></iframe>
+  <noscript><p class="wait">Uni-Fi needs JavaScript. • Uni-Fi için JavaScript gerekir.</p></noscript>
+  <script>
+    (function () {
+      var frame = document.getElementById('app');
+      frame.addEventListener('load', function () { document.getElementById('wait').hidden = true; });
+      // Uni-Fi's frame forgets its storage after each visit, so this page keeps a copy of the sign-in and settings.
+      var KEYS = ['unifi-session', 'unifi-state-v1', 'yaninda_saved_programs'];
+      var PREFIX = 'unifi-copy:';
+      var FROM = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;
+      function insideOurFrame(w) {
+        for (var i = 0; w && i < 6; i++) {
+          if (w === frame.contentWindow) return true;
+          if (w === w.parent) return false;
+          w = w.parent;
+        }
+        return false;
+      }
+      function get(k) { try { return localStorage.getItem(PREFIX + k); } catch (e) { return null; } }
+      window.addEventListener('message', function (e) {
+        var d = e.data;
+        if (!FROM.test(e.origin) || !d || typeof d !== 'object' || !insideOurFrame(e.source)) return;
+        if (d.type === 'unifi-hello') {
+          var items = {};
+          KEYS.forEach(function (k) { var v = get(k); if (v !== null) items[k] = v; });
+          e.source.postMessage({ type: 'unifi-restore', items: items }, e.origin);
+        } else if (d.type === 'unifi-save' && KEYS.indexOf(d.key) >= 0) {
+          try {
+            if (d.value === null) localStorage.removeItem(PREFIX + d.key);
+            else if (typeof d.value === 'string' && d.value.length < 200000) localStorage.setItem(PREFIX + d.key, d.value);
+          } catch (err) { /* storage full or blocked */ }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
