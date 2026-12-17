@@ -21,16 +21,48 @@
   <!-- Uni-Fi runs on Google Apps Script. This page shows it in a frame without Google's cookies, so a browser signed in
        to several Google accounts is not sent to Google's broken /u/1/ address. It holds no app code. -->
   <div class="wait" id="wait"><img src="favicon.svg" alt=""><span>Uni-Fi açılıyor… • Opening Uni-Fi…</span></div>
-  <iframe id="app" credentialless title="Uni-Fi" allow="clipboard-write; web-share" src="https://script.google.com/macros/s/AKfycbwiT-zMnH8ESVa5ejP-B0RfRvg4utY5G4TNwy3dQWJidsLC0GG6RezBEk9HpyW6HTUYvg/exec"></iframe>
+  <iframe id="app" credentialless title="Uni-Fi" allow="clipboard-write; web-share"></iframe>
   <noscript><p class="wait">Uni-Fi needs JavaScript. • Uni-Fi için JavaScript gerekir.</p></noscript>
   <script>
     (function () {
-      var frame = document.getElementById('app');
-      frame.addEventListener('load', function () { document.getElementById('wait').hidden = true; });
-      // Uni-Fi's frame forgets its storage after each visit, so this page keeps a copy of the sign-in and settings.
+      var EXEC_URL = 'https://script.google.com/macros/s/AKfycbwiT-zMnH8ESVa5ejP-B0RfRvg4utY5G4TNwy3dQWJidsLC0GG6RezBEk9HpyW6HTUYvg/exec';
       var KEYS = ['unifi-session', 'unifi-state-v1', 'yaninda_saved_programs'];
       var PREFIX = 'unifi-copy:';
       var FROM = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;
+      var frame = document.getElementById('app');
+
+      function get(k) { try { return localStorage.getItem(PREFIX + k); } catch (e) { return null; } }
+      function set(k, v) { try { if (v === null) localStorage.removeItem(PREFIX + k); else localStorage.setItem(PREFIX + k, v); } catch (e) {} }
+
+      function visitorId() {
+        var v = get('visitor_id');
+        if (!v) {
+          v = 'v_' + (window.crypto && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '') : (Math.random().toString(16).slice(2) + Date.now().toString(16)));
+          set('visitor_id', v);
+        }
+        return v;
+      }
+
+      function buildSrc() {
+        var qs = [];
+        qs.push('v=' + encodeURIComponent(visitorId()));
+        var t = get('gate_token');
+        if (t) qs.push('t=' + encodeURIComponent(t));
+        var o = get('owner_token');
+        if (o) qs.push('o=' + encodeURIComponent(o));
+        var p = new URLSearchParams(location.search || '');
+        ['owner', 'owner_code'].forEach(function (k) {
+          if (p.has(k)) qs.push(k + '=' + encodeURIComponent(p.get(k)));
+        });
+        if (p.has('owner_code') && history.replaceState) {
+          try { history.replaceState(null, '', location.pathname + '?owner=1'); } catch (e) {}
+        }
+        return EXEC_URL + '?' + qs.join('&');
+      }
+
+      frame.addEventListener('load', function () { document.getElementById('wait').hidden = true; });
+      frame.src = buildSrc();
+
       function insideOurFrame(w) {
         for (var i = 0; w && i < 6; i++) {
           if (w === frame.contentWindow) return true;
@@ -39,7 +71,7 @@
         }
         return false;
       }
-      function get(k) { try { return localStorage.getItem(PREFIX + k); } catch (e) { return null; } }
+
       window.addEventListener('message', function (e) {
         var d = e.data;
         if (!FROM.test(e.origin) || !d || typeof d !== 'object' || !insideOurFrame(e.source)) return;
@@ -52,6 +84,15 @@
             if (d.value === null) localStorage.removeItem(PREFIX + d.key);
             else if (typeof d.value === 'string' && d.value.length < 200000) localStorage.setItem(PREFIX + d.key, d.value);
           } catch (err) { /* storage full or blocked */ }
+        } else if (d.type === 'gate-approved' && typeof d.token === 'string' && d.token) {
+          set('gate_token', d.token);
+          frame.src = buildSrc();
+        } else if (d.type === 'gate-clear-token') {
+          set('gate_token', null);
+        } else if (d.type === 'gate-owner-saved' && typeof d.token === 'string' && d.token) {
+          set('owner_token', d.token);
+        } else if (d.type === 'gate-owner-clear') {
+          set('owner_token', null);
         }
       });
     })();
