@@ -43,19 +43,29 @@
         return v;
       }
 
-      function buildSrc() {
+      function buildSrc(opts) {
+        opts = opts || {};
         var qs = [];
+        qs.push('short=1');
         qs.push('v=' + encodeURIComponent(visitorId()));
         var t = get('gate_token');
         if (t) qs.push('t=' + encodeURIComponent(t));
         var o = get('owner_token');
         if (o) qs.push('o=' + encodeURIComponent(o));
         var p = new URLSearchParams(location.search || '');
-        ['owner', 'owner_code'].forEach(function (k) {
-          if (p.has(k)) qs.push(k + '=' + encodeURIComponent(p.get(k)));
-        });
-        if (p.has('owner_code') && history.replaceState) {
-          try { history.replaceState(null, '', location.pathname + '?owner=1'); } catch (e) {}
+        if (opts.forceOwner) {
+          qs.push('owner=1');
+        } else if (opts.stripOwner) {
+          if ((p.has('owner') || p.has('owner_code')) && history.replaceState) {
+            try { history.replaceState(null, '', location.pathname + (location.hash || '')); } catch (e) {}
+          }
+        } else {
+          ['owner', 'owner_code'].forEach(function (k) {
+            if (p.has(k)) qs.push(k + '=' + encodeURIComponent(p.get(k)));
+          });
+          if (p.has('owner_code') && history.replaceState) {
+            try { history.replaceState(null, '', location.pathname + '?owner=1' + (location.hash || '')); } catch (e) {}
+          }
         }
         return EXEC_URL + '?' + qs.join('&');
       }
@@ -84,9 +94,21 @@
             if (d.value === null) localStorage.removeItem(PREFIX + d.key);
             else if (typeof d.value === 'string' && d.value.length < 200000) localStorage.setItem(PREFIX + d.key, d.value);
           } catch (err) { /* storage full or blocked */ }
-        } else if (d.type === 'gate-approved' && typeof d.token === 'string' && d.token) {
-          set('gate_token', d.token);
-          frame.src = buildSrc();
+        } else if (d.type === 'gate-approved') {
+          if (typeof d.token === 'string' && d.token) set('gate_token', d.token);
+          document.getElementById('wait').hidden = false;
+          frame.src = buildSrc({ stripOwner: true });
+        } else if (d.type === 'gate-open-app') {
+          if (typeof d.ownerToken === 'string' && d.ownerToken) set('owner_token', d.ownerToken);
+          document.getElementById('wait').hidden = false;
+          frame.src = buildSrc({ stripOwner: true });
+        } else if (d.type === 'gate-open-owner') {
+          document.getElementById('wait').hidden = false;
+          frame.src = buildSrc({ forceOwner: true });
+        } else if (d.type === 'gate-revoked') {
+          set('gate_token', null);
+          document.getElementById('wait').hidden = false;
+          frame.src = buildSrc({ stripOwner: true });
         } else if (d.type === 'gate-clear-token') {
           set('gate_token', null);
         } else if (d.type === 'gate-owner-saved' && typeof d.token === 'string' && d.token) {
