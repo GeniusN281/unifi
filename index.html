@@ -11,16 +11,32 @@
   <style>
     html, body { margin: 0; height: 100%; background: #EFE9E0; }
     iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
-    .wait { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-      font: 600 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #5b5146; text-align: center; padding: 24px; }
-    .wait img { width: 56px; height: 56px; }
+    .wait {
+      position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+      background: radial-gradient(760px 340px at 50% -60px, rgba(78, 154, 111, 0.10), transparent 70%), #EFE9E0;
+      font: 600 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #181818; text-align: center; padding: 24px;
+      transition: opacity 220ms cubic-bezier(0.23, 1, 0.32, 1);
+    }
+    .wait-card {
+      background: #FFFFFF; border-radius: 26px; padding: 24px 28px;
+      box-shadow: 0 12px 32px -6px rgba(130, 114, 92, 0.18); display: flex; flex-direction: column; align-items: center; gap: 14px; min-width: 240px;
+    }
+    .wait img { width: 48px; height: 48px; }
+    .wait-bar { width: 140px; height: 4px; border-radius: 9999px; background: #EFE9E0; overflow: hidden; }
+    .wait-bar i { display: block; width: 45%; height: 100%; border-radius: 9999px; background: #2F6E5B; animation: slide 1.2s ease-in-out infinite; }
+    @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+    @media (prefers-reduced-motion: reduce) { .wait-bar i { animation: none; width: 70%; } }
     .wait[hidden] { display: none; }
   </style>
 </head>
 <body>
-  <!-- Uni-Fi runs on Google Apps Script. This page shows it in a frame without Google's cookies, so a browser signed in
-       to several Google accounts is not sent to Google's broken /u/1/ address. It holds no app code. -->
-  <div class="wait" id="wait"><img src="favicon.svg" alt=""><span>Uni-Fi açılıyor… • Opening Uni-Fi…</span></div>
+  <div class="wait" id="wait">
+    <div class="wait-card">
+      <img src="favicon.svg" alt="">
+      <span>Uni-Fi açılıyor… • Opening Uni-Fi…</span>
+      <div class="wait-bar" aria-hidden="true"><i></i></div>
+    </div>
+  </div>
   <iframe id="app" credentialless title="Uni-Fi" allow="clipboard-write; web-share"></iframe>
   <noscript><p class="wait">Uni-Fi needs JavaScript. • Uni-Fi için JavaScript gerekir.</p></noscript>
   <script>
@@ -93,7 +109,7 @@
           try {
             if (d.value === null) localStorage.removeItem(PREFIX + d.key);
             else if (typeof d.value === 'string' && d.value.length < 200000) localStorage.setItem(PREFIX + d.key, d.value);
-          } catch (err) { /* storage full or blocked */ }
+          } catch (err) {}
         } else if (d.type === 'gate-approved') {
           if (typeof d.token === 'string' && d.token) set('gate_token', d.token);
           document.getElementById('wait').hidden = false;
