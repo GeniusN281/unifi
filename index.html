@@ -57,6 +57,7 @@
       var PREFIX = 'unifi-copy:';
       var FROM = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;
       var frame = document.getElementById('app');
+      var SAFE_HASH = /^#[A-Za-z0-9_\-\/%.]{1,200}$/;
 
       function get(k) { try { return localStorage.getItem(PREFIX + k); } catch (e) { return null; } }
       function set(k, v) { try { if (v === null) localStorage.removeItem(PREFIX + k); else localStorage.setItem(PREFIX + k, v); } catch (e) {} }
@@ -94,7 +95,9 @@
             try { history.replaceState(null, '', location.pathname + '?owner=1' + (location.hash || '')); } catch (e) {}
           }
         }
-        return EXEC_URL + '?' + qs.join('&');
+        // a deep link (…/unifi/#housing) opens that screen inside the frame (gas/client-relay.js reads it)
+        var h = SAFE_HASH.test(location.hash || '') ? location.hash : '';
+        return EXEC_URL + '?' + qs.join('&') + h;
       }
 
       frame.addEventListener('load', function () { document.getElementById('wait').hidden = true; });
@@ -121,6 +124,14 @@
             if (d.value === null) localStorage.removeItem(PREFIX + d.key);
             else if (typeof d.value === 'string' && d.value.length < 200000) localStorage.setItem(PREFIX + d.key, d.value);
           } catch (err) {}
+        } else if (d.type === 'unifi-route') {
+          // keep this page's address on the screen shown, so it can be copied and shared
+          // the owner's own ?owner=1 never goes into an address someone may copy
+          var nh = typeof d.hash === 'string' && SAFE_HASH.test(d.hash) && d.hash !== '#home' ? d.hash : '';
+          var q = new URLSearchParams(location.search || '');
+          q.delete('owner'); q.delete('owner_code');
+          var qs = q.toString();
+          if (history.replaceState) { try { history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + nh); } catch (err) {} }
         } else if (d.type === 'gate-approved') {
           if (typeof d.token === 'string' && d.token) set('gate_token', d.token);
           document.getElementById('wait').hidden = false;
@@ -141,7 +152,9 @@
         } else if (d.type === 'gate-owner-saved' && typeof d.token === 'string' && d.token) {
           set('owner_token', d.token);
         } else if (d.type === 'gate-owner-clear') {
+          // the owner's link has run out in this browser: the account it signed in here signs out with it
           set('owner_token', null);
+          set('unifi-session', null);
         }
       });
     })();
